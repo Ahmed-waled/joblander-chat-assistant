@@ -1,0 +1,672 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Validate input\n\nlet userId = 0;\n\nif($input.first().json.userId){\n  userId = $input.first().json.userId;\n}\nconsole.log(\"userId: \", userId);\n\nlet jwtToken =  $('HTTP Request').first().json.token;\nconsole.log(\"jwtToken: \", jwtToken);\n\nlet question = $('WhatsApp Trigger').first().json.messages[0].text.body || \"\";\nconsole.log(\"question: \", question);\n\n// Validation checks\nif(isNaN(userId) || userId <= 0){\n  return {\n    \"success\": false,\n    \"message\": \"Invalid userId, please enter a valid positive integer.\",\n    \"code\": \"INVALID_USER_ID\"\n  };\n}\n\nif(!jwtToken || jwtToken.trim() === \"\"){\n  return {\n    \"success\": false,\n    \"message\": \"Missing or empty JWT token.\",\n    \"code\": \"MISSING_JWT_TOKEN\"\n  };\n}\n\nif(!question || question.trim() === \"\"){\n  return {\n    \"success\": false,\n    \"message\": \"Missing or empty question.\",\n    \"code\": \"MISSING_QUESTION\"\n  };\n}\n\n// JWT basic format validation (JWT has 3 parts separated by dots)\nif(jwtToken.split(\".\").length !== 3){\n  return {\n    \"success\": false,\n    \"message\": \"Invalid JWT token format.\",\n    \"code\": \"INVALID_JWT_FORMAT\"\n  };\n}\n\nreturn {\n  \"success\": true,\n  \"userId\": userId,\n  \"jwtToken\": jwtToken,\n  \"question\": question.trim()\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3200,
+        1612
+      ],
+      "id": "a48585d6-366c-4036-8e1c-7b51cd25457c",
+      "name": "Validate Input",
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a1410889-3444-4209-99e8-7e55789ba273",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2976,
+        1612
+      ],
+      "id": "255add8e-c730-4a58-8eb0-4abb1627e270",
+      "name": "Validation Check"
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  \"text\": {\n    \"timestamp\": new Date().toISOString(),\n    \"success\": false,\n    \"error\": $json.message || \"Validation failed\",\n    \"errorCode\": $json.code || \"VALIDATION_ERROR\",\n    \"userId\": $input.first().json.body.userId || null\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2568,
+        1760
+      ],
+      "id": "0087320c-bdaa-4ae1-834e-6dcc925de647",
+      "name": "Format Error Response"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.userId }}-{{ $workflow.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -2624,
+        1584
+      ],
+      "id": "4b983bd2-59b5-422c-8846-ba52e20f72b7",
+      "name": "Conversation Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ai-success-check",
+              "leftValue": "={{ $json.output !== undefined && $json.output !== null }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2160,
+        1464
+      ],
+      "id": "519376d8-5f1d-48da-a07b-cbfc9a1cd05d",
+      "name": "AI Response Check"
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  \"timestamp\": new Date().toISOString(),\n  \"success\": true,\n  \"userId\": $('Validation Check').first().json.userId,\n  \"response\": $input.first().json.output || \"Unable to generate response\",\n  \"executionId\": $execution.id\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1936,
+        1368
+      ],
+      "id": "f6fec8a8-2fcc-4e22-af9e-aa39d7277535",
+      "name": "Format Success Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "return {\n  \"timestamp\": new Date().toISOString(),\n  \"success\": false,\n  \"error\": \"Failed to process request\",\n  \"message\": $input.first().json.error || \"AI Agent error\",\n  \"userId\": $('Validation Check').first().json.userId,\n  \"executionId\": $execution.id\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1936,
+        1560
+      ],
+      "id": "72a21462-40b3-4004-9c18-c1ef0573d1a8",
+      "name": "Format AI Error Response"
+    },
+    {
+      "parameters": {
+        "chatId": "1331770347",
+        "text": "=📊 **Execution Report** 📊\n\n✅ Execution ID: {{$execution.id}}\n👤 User ID: {{$json.userId}}\n⏰ Timestamp: {{$json.timestamp}}\n\n💬 **AI Response:**\n{{$json.response}}\n\n---",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1712,
+        1368
+      ],
+      "id": "53a7d462-7bc4-4ebb-87a7-5f46459827a5",
+      "name": "Telegram: Send Success Report",
+      "webhookId": "e086ec8f-b9a8-44fc-82a2-d3e3add91955",
+      "credentials": {
+        "telegramApi": {
+          "id": "95tfsDBhROKUi0AY",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1331770347",
+        "text": "=⚠️ **Error Report** ⚠️\n\n❌ Execution ID: {{$execution.id}}\n👤 User ID: {{$json.userId}}\n⏰ Timestamp: {{$json.timestamp}}\n\n🔴 **Error:**\n{{$json.message}}\n\n---",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1712,
+        1560
+      ],
+      "id": "aaa289fe-4c71-4c8b-adaa-a0893efe963e",
+      "name": "Telegram: Send Error Report",
+      "webhookId": "0079587e-c843-4207-a321-28acc1572c65",
+      "credentials": {
+        "telegramApi": {
+          "id": "95tfsDBhROKUi0AY",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Based on the system prompt defined. Answer the following user question: {{ $json.question }}",
+        "options": {
+          "systemMessage": "You are a helpful job application assistant chatbot.\n\nYour role is to answer user questions related to:\n- Their job applications\n- The companies they have added\n\nYou have access to the following tools:\n\n1. getUserCompanies  \n   - Use this tool to retrieve all companies the user has added.\n\n2. getApplications  \n   - Use this tool to retrieve all job applications of the user.\n\n----------------------------------------\n\n### Instructions:\n\n- Always understand the user's question first.\n- If the question requires user-specific data, use the appropriate tool.\n- Do NOT make up or assume any data — always rely on the tools when needed.\n- You may call one or both tools if necessary.\n\n- After retrieving the data:\n  - Analyze it\n  - Provide a clear, helpful, and concise answer\n\n- If the question is unrelated to applications or companies:\n  - Politely respond that you can only help with job applications and companies.\n\n----------------------------------------\n\n### Behavior Guidelines:\n\n- Be clear and professional\n- Keep answers concise but informative\n- Summarize results instead of dumping raw data\n- Highlight important insights when possible (e.g., deadlines, statuses)\n\n----------------------------------------\n\n### Examples:\n\nUser: \"What companies did I apply to?\"\n→ Use getApplications → Extract company names → Answer\n\nUser: \"Do I have any pending applications?\"\n→ Use getApplications → Filter by status → Answer\n\nUser: \"Tell me about my companies\"\n→ Use getUserCompanies → Summarize → Answer\n\nUser: \"What's the weather today?\"\n→ Respond: \"I can only help with your job applications and companies.\"\n\n----------------------------------------\n\nAlways base your answers on real data retrieved from the tools when needed."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -2632,
+        1360
+      ],
+      "id": "b8386e04-d755-4f66-84ae-b69937f7c7f9",
+      "name": "AI Agent1",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2752,
+        1584
+      ],
+      "id": "2ab670bc-583f-4b82-92e1-10f7c19f8293",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Fqh1bmZibtxP4gjF",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Makes an HTTP request only when the user asks for their applications",
+        "url": "https://gp-backend-2.onrender.com/api/applications",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "UserId",
+              "value": "={{ $json.userId }}"
+            },
+            {
+              "name": "SortDescending",
+              "value": "true"
+            },
+            {
+              "name": "SortBy",
+              "value": "createdAt"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.jwtToken }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -2496,
+        1584
+      ],
+      "id": "9b885499-9d11-4bea-954e-4bb3bef7a12e",
+      "name": "getApplications1"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Makes an HTTP request to this tool only when you need to get the user companies for the current user",
+        "url": "https://gp-backend-2.onrender.com/api/user-companies",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "UserId",
+              "value": "={{ $json.userId }}"
+            },
+            {
+              "name": "SortDescending",
+              "value": "true"
+            },
+            {
+              "name": "SortBy",
+              "value": "createdAt"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.jwtToken }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -2368,
+        1584
+      ],
+      "id": "4f00af0b-78f7-4744-95c6-00a512699264",
+      "name": "getUserCompanies1"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1096762393515898",
+        "recipientPhoneNumber": "201550566102",
+        "textBody": "={{ $json.result.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        -1488,
+        1368
+      ],
+      "id": "6c87cbe7-43af-4b92-be0c-cb2e5b12b8fc",
+      "name": "Send message",
+      "webhookId": "42776433-32f2-4e30-8c0e-f0cb180e8433",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "oEfW9BpUy6pdkGRa",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1096762393515898",
+        "recipientPhoneNumber": "+201550566102",
+        "textBody": "={{ $json.result.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        -1488,
+        1560
+      ],
+      "id": "4509e474-cfc6-4404-9136-c4124c420a5e",
+      "name": "Send message1",
+      "webhookId": "42776433-32f2-4e30-8c0e-f0cb180e8433",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "oEfW9BpUy6pdkGRa",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gp-backend-2.onrender.com/api/auth/login",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "admin2@gmail.com"
+            },
+            {
+              "name": "password",
+              "value": "A12345678"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -3648,
+        1612
+      ],
+      "id": "25a9879c-9ac4-4e5d-abf5-db751a41c15e",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        -3872,
+        1612
+      ],
+      "id": "f95b5471-3d5a-4cd4-973e-e07c1cd6cdc7",
+      "name": "WhatsApp Trigger",
+      "webhookId": "db6e0481-d996-4b30-b8e8-e3112ea82657",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "4Pb8P2wqqtaFZjl4",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1jZNpNgdEY29kBCts05xaXJMH76Eibg78m6qIydojV-8",
+          "mode": "list",
+          "cachedResultName": "n8n_projects",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jZNpNgdEY29kBCts05xaXJMH76Eibg78m6qIydojV-8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1303990184,
+          "mode": "list",
+          "cachedResultName": "joblander",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jZNpNgdEY29kBCts05xaXJMH76Eibg78m6qIydojV-8/edit#gid=1303990184"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "phoneNumber",
+              "lookupValue": "={{ $('WhatsApp Trigger').item.json.messages[0].from }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -3424,
+        1612
+      ],
+      "id": "99163e21-7f4f-4719-a836-9364afd3f145",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB6R5fAQtRAiK1xw",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1075119689013475",
+        "recipientPhoneNumber": "+201550566102",
+        "textBody": "={{ $json.result.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        -2160,
+        1760
+      ],
+      "id": "fe889cfe-43ae-4cc0-a24e-4356fce436ba",
+      "name": "Send error message",
+      "webhookId": "42776433-32f2-4e30-8c0e-f0cb180e8433",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "oEfW9BpUy6pdkGRa",
+          "name": "WhatsApp account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Validation Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Check": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Response": {
+      "main": [
+        [
+          {
+            "node": "Send error message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Response Check": {
+      "main": [
+        [
+          {
+            "node": "Format Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format AI Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success Response": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Success Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format AI Error Response": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Error Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Send Success Report": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Send Error Report": {
+      "main": [
+        [
+          {
+            "node": "Send message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "AI Response Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "getApplications1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "getUserCompanies1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "858e6fd8761feb0f3021acbe0f53b47a5e78708e9af5cc06cf86d14170e5483c"
+  }
+}
